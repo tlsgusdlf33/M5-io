@@ -1,0 +1,75 @@
+name: build-app
+
+# 이 저장소(공개)는 "빌드 서버" 역할만 합니다.
+# - 앱 소스/서명키/비밀번호는 비공개 저장소(M5)에만 있고, 빌드 때 M5_TOKEN 으로 잠깐 가져옵니다.
+# - 결과물(APK/AAB)과 빌드 로그는 공개 쪽에 남기지 않고 M5 의 releases/<앱이름>/ 으로 되돌려 보냅니다.
+# - 트리거는 '수동 실행'과 '정해진 시각'뿐입니다. (PR/푸시/이슈 등 외부인이 일으킬 수 있는 트리거 없음)
+
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: "빌드할 앱 폴더 이름 (M5/apps/<이름>)"
+        required: true
+        default: "ad-battle"
+      force:
+        description: "변경이 없어도 강제로 빌드"
+        type: boolean
+        default: true
+  schedule:
+    - cron: "17 * * * *"   # 매시 17분 (UTC). M5 의 앱/서명 폴더가 바뀐 경우에만 실제 빌드
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-app
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.repository_owner == 'tlsgusdlf33' && (github.event_name == 'schedule' || github.actor == github.repository_owner)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: 공개 저장소 가져오기
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: 보안 검사 (공개 저장소에 키/비밀번호/앱 소스가 있으면 실패)
+        run: bash scripts/guard.sh
+
+      - name: 비공개 저장소(M5) 가져오기
+        uses: actions/checkout@v4
+        with:
+          repository: tlsgusdlf33/M5
+          token: ${{ secrets.M5_TOKEN }}
+          path: _m5
+          fetch-depth: 1
+
+      - name: JDK 17 설치
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Gradle 설치 (캐시/요약 비활성화)
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.14.3"
+          cache-disabled: true
+          add-job-summary: never
+
+      - name: Android SDK 준비
+        run: |
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKM" --licenses > /dev/null 2>&1 || true
+          "$SDKM" "platforms;android-36" "build-tools;36.0.0" > /dev/null 2>&1 || "$SDKM" "platforms;android-36" "build-tools;36.0.0"
+
+      - name: 앱 빌드 후 결과를 비공개 저장소로 되돌려 보내기
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          APP_INPUT: ${{ inputs.app }}
+          FORCE_INPUT: ${{ inputs.force }}
+        run: bash scripts/run_builds.sh
