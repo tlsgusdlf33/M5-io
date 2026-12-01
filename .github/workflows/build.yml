@@ -72,4 +72,5 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           APP_INPUT: ${{ inputs.app }}
           FORCE_INPUT: ${{ inputs.force }}
+          M5_TOKEN: ${{ secrets.M5_TOKEN }}
         run: bash scripts/run_builds.sh

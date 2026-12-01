@@ -100,8 +100,11 @@ fi
 
 VERSION_NAME="$(grep -E '^versionName=' "$APPDIR/app.properties" | cut -d= -f2 | tr -d '\r')"
 VERSION_CODE="$(grep -E '^versionCode=' "$APPDIR/app.properties" | cut -d= -f2 | tr -d '\r')"
-cp -f "$APK" "$REL/$APP-release.apk"
-cp -f "$AAB" "$REL/$APP-release.aab"
+# 파일명에 버전 포함: <앱>-<versionName>-<versionCode>-release.(apk|aab) / 이전 버전 파일은 삭제(최신본만 유지)
+BASE="$APP-$VERSION_NAME-$VERSION_CODE-release"
+rm -f "$REL"/*.apk "$REL"/*.aab
+cp -f "$APK" "$REL/$BASE.apk"
+cp -f "$AAB" "$REL/$BASE.aab"
 
 APKSIGNER="$(ls -1 "$ANDROID_HOME"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -n 1)"
 {
@@ -109,11 +112,11 @@ APKSIGNER="$(ls -1 "$ANDROID_HOME"/build-tools/*/apksigner 2>/dev/null | sort -V
   echo "버전: $VERSION_NAME ($VERSION_CODE)"
   echo "빌드 시각(UTC): $(date -u +%Y-%m-%dT%H:%M:%SZ)"
   echo "소스ID: $SRC_ID"
-  echo "APK sha256: $(sha256sum "$REL/$APP-release.apk" | cut -d' ' -f1)"
-  echo "AAB sha256: $(sha256sum "$REL/$APP-release.aab" | cut -d' ' -f1)"
+  echo "APK sha256: $(sha256sum "$REL/$BASE.apk" | cut -d' ' -f1)"
+  echo "AAB sha256: $(sha256sum "$REL/$BASE.aab" | cut -d' ' -f1)"
   if [ -n "$APKSIGNER" ]; then
     echo "--- APK 서명 정보 ---"
-    "$APKSIGNER" verify --print-certs "$REL/$APP-release.apk" 2>&1 | grep -E 'certificate (SHA-256|SHA-1)|Verified|DOES NOT VERIFY' || true
+    "$APKSIGNER" verify --print-certs "$REL/$BASE.apk" 2>&1 | grep -E 'certificate (SHA-256|SHA-1)|Verified|DOES NOT VERIFY' || true
   fi
   if [ -f "$APPDIR/app/google-services.json" ]; then
     echo "Firebase: google-services.json 적용됨"
@@ -126,4 +129,24 @@ scrub_file "$REL/build-info.txt"
 echo "$SRC_ID" > "$REL/.last_built"
 rm -f "$REL/last-build.log"
 push_private "build($APP): $VERSION_NAME ($VERSION_CODE)" || exit 1
+
+# GitHub Release 갱신: 최신본 1개만 남기고 이 앱의 이전 Release/태그는 삭제 (실패해도 빌드 결과는 유효)
+publish_release() {
+  local repo tag url
+  url="$(git -C "$PRIV" remote get-url origin)"
+  repo="$(printf '%s' "$url" | sed -E 's#^.*github.com[/:]##; s#\.git$##; s#^[^@/]*@##')"
+  tag="$APP-v$VERSION_NAME-$VERSION_CODE"
+  export GH_TOKEN="$M5_TOKEN"
+  gh release delete "$tag" -R "$repo" --cleanup-tag -y >/dev/null 2>&1 || true
+  gh release create "$tag" "$REL/$BASE.apk" "$REL/$BASE.aab" -R "$repo" --target "$(git -C "$PRIV" rev-parse --abbrev-ref HEAD)" \
+    -t "$APP $VERSION_NAME ($VERSION_CODE)" -n "$(head -n 4 "$REL/build-info.txt")" || return 1
+  gh release list -R "$repo" --limit 100 --json tagName --jq '.[].tagName' | grep -E "^$APP-v" | grep -vxF "$tag" | while read -r old; do
+    gh release delete "$old" -R "$repo" --cleanup-tag -y || true
+  done
+}
+if [ -n "${M5_TOKEN:-}" ] && publish_release; then
+  echo "[$APP] GitHub Release 갱신 완료($APP-v$VERSION_NAME-$VERSION_CODE)"
+else
+  echo "::warning::[$APP] GitHub Release 갱신 실패(M5_TOKEN 의 contents write 권한 확인). 파일은 releases/$APP/ 에 있습니다."
+fi
 echo "[$APP] 완료 - 결과는 비공개 저장소 releases/$APP/ 에 저장했습니다."
