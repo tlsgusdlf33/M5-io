@@ -1,6 +1,6 @@
 import os, sys, glob, time, traceback
 from gradio_client import Client
-SPACES = ["Qwen/Qwen-Image-Edit-2509", "Qwen/Qwen-Image-Edit", "black-forest-labs/FLUX.1-Kontext-Dev", "multimodalart/Qwen-Image-Edit-Fast"]
+SPACES = ["Qwen/Qwen-Image-Edit-2509", "black-forest-labs/FLUX.1-Kontext-Dev", "Qwen/Qwen-Image-Edit"]  # 공식 Space만 (무료 GPU 하루 약 3.5분)
 tok = os.environ.get("HF_TOKEN") or None
 TRUSTED = ("Qwen/", "black-forest-labs/")  # HF_TOKEN 은 공식 제작사 Space 에만 전송
 def T(s): return tok if s.startswith(TRUSTED) else None
@@ -59,7 +59,7 @@ def fit(im):
     return out
 
 def main():
-    poses = [p for p in os.environ.get("POSES", "atk,combo,heal,ult").split(",") if p in POSE_PROMPT]
+    poses = [p for p in (os.environ.get("POSES") or "atk,combo,heal,ult").split(",") if p in POSE_PROMPT]
     want = [c for c in os.environ.get("CHARS", "").split(",") if c]
     over = os.environ.get("OVERWRITE") == "true"
     jobs = []
@@ -78,7 +78,7 @@ def main():
     for s in SPACES:
         try:
             c = Client(s, token=T(s), verbose=False); ep = find_endpoint(c)
-            if ep: clients.append((s, c, ep)); print("사용 가능:", s, ep[0])
+            if ep: clients.append((s, c, ep)); print("사용 가능:", s, ep[0], [q.get("parameter_name") for q in ep[3]])
         except Exception as e:
             print("연결 실패:", s, repr(e)[:200])
     if not clients: sys.exit("사용 가능한 Space 없음")
@@ -88,6 +88,10 @@ def main():
         for s, c, (name, ip, tp, ps) in clients:
             try:
                 kw = {ip["parameter_name"]: handle_file(src), tp["parameter_name"]: BASE.format(p=POSE_PROMPT[pose])}
+                for q in ps:  # 단계 수를 줄여 무료 GPU 사용량 절약
+                    n = q.get("parameter_name", "")
+                    if n in ("num_inference_steps", "steps"): kw[n] = 8
+                    if n == "randomize_seed": kw[n] = True
                 r = c.predict(api_name=name, **kw)
                 f = first_file(r)
                 if not f: raise RuntimeError("결과 파일 없음: " + str(r)[:200])
@@ -96,7 +100,8 @@ def main():
                 print("완료:", os.path.basename(dst), "←", s); ok = True; break
             except Exception as e:
                 print("실패:", os.path.basename(dst), s, repr(e)[:300])
-                if "quota" in str(e).lower(): time.sleep(5)
+                if "quota" in str(e).lower():
+                    print("오늘 무료 GPU 사용량 소진 → 다음 예약 실행에서 이어서 생성"); print(f"생성 {done}"); return
         done += ok; fail += (not ok)
     print(f"생성 {done} / 실패 {fail}")
 
