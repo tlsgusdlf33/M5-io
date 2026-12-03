@@ -20,6 +20,8 @@ on:
       overwrite:
         type: boolean
         default: false
+  schedule:
+    - cron: "41 15 * * *"   # 매일 1회(UTC). 아직 없는 포즈만 무료 사용량 안에서 이어서 생성
 permissions:
   contents: read
 jobs:
@@ -52,7 +54,7 @@ jobs:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
         run: python scripts/gen_poses.py
       - name: 결과를 M5 로 보내기
-        if: inputs.mode == 'gen'
+        if: inputs.mode != 'probe'
         run: |
           cd _m5
           git config user.name m5-build-bot; git config user.email m5-build-bot@users.noreply.github.com
