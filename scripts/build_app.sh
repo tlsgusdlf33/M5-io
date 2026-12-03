@@ -19,6 +19,18 @@ if [ ! -d "$APPDIR" ]; then
 fi
 mkdir -p "$REL"
 
+# 한글 이름으로 올린 캐릭터 이미지 자동 변환 → M5 에 정리된 이름으로 커밋 (빌드 해시 계산 전에 반영)
+ART="$PRIV/apps/$APP/app/src/main/res/drawable-nodpi"
+if [ -d "$ART" ] && ls "$ART" | grep -qvE '^[a-z0-9_]+\.[a-z0-9]+$'; then
+  pip install -q "rembg[cpu]" pillow >/dev/null 2>&1
+  N="$(python3 "$GITHUB_WORKSPACE/scripts/import_art.py" "$ART" | tail -1)"
+  if [ "${N:-0}" != "0" ]; then
+    git -C "$PRIV" config user.name "m5-build-bot"; git -C "$PRIV" config user.email "m5-build-bot@users.noreply.github.com"
+    git -C "$PRIV" add -A "apps/$APP/app/src/main/res/drawable-nodpi"
+    git -C "$PRIV" commit -q -m "art($APP): 업로드 이미지 $N개 자동 변환" && git -C "$PRIV" push -q origin "HEAD:$(git -C "$PRIV" rev-parse --abbrev-ref HEAD)" || true
+  fi
+fi
+
 # 내용 기반 해시(트리 ID): releases 폴더 변경은 영향 없음 → 빌드 결과 push 로 재빌드되는 무한 루프 방지
 SRC_ID="$(git -C "$PRIV" rev-parse "HEAD:apps/$APP")-$(git -C "$PRIV" rev-parse "HEAD:signing/$APP" 2>/dev/null || echo nosign)"
 LAST="$(cat "$REL/.last_built" 2>/dev/null || true)"
