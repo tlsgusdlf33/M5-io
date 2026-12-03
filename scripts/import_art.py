@@ -14,6 +14,8 @@ files = [f for f in glob.glob(D + "/*") if os.path.isfile(f) and not ok.match(os
 jobs = []
 for f in files:
     b = os.path.basename(f)
+    if "배경" in b:  # 전투 배경 이미지: '배경.png' / '보스 배경.png'
+        jobs.append((f, "bg_boss.png" if "보스" in b else "bg_battle.png", "bg")); continue
     cid = next((i for n, i in NAMES if n in b), None)
     pose = next((p for p, ks in POSES if any(k in b.lower() for k in ks)), None)
     if cid and pose is not None:
@@ -27,6 +29,11 @@ from rembg import remove, new_session
 sess = new_session("isnet-general-use")
 for src, dst, pose in jobs:
     im = Image.open(src).convert("RGBA")
+    if pose == "bg":  # 4:3 으로 가운데 자르고 1024x768
+        r = 4 / 3; w, h = im.size
+        cw, ch = (int(h * r), h) if w / h > r else (w, int(w / r))
+        im = im.crop(((w - cw) // 2, (h - ch) // 2, (w - cw) // 2 + cw, (h - ch) // 2 + ch)).resize((1024, 768), Image.LANCZOS)
+        im.convert("RGB").save(os.path.join(D, dst), optimize=True); os.remove(src); continue
     if im.getchannel("A").getextrema()[0] == 255:  # 배경이 있으면 제거
         im = remove(im, session=sess)
     im = im.crop(im.getchannel("A").point(lambda v: 255 if v > 8 else 0).getbbox())
