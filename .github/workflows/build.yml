@@ -16,6 +16,10 @@ on:
         description: "변경이 없어도 강제로 빌드"
         type: boolean
         default: true
+      m5_ref:
+        description: "M5 브랜치 (비우면 기본 브랜치). 결과물도 이 브랜치로 되돌려 보냄"
+        required: false
+        default: ""
   schedule:
     - cron: "17 * * * *"   # 매시 17분 (UTC). M5 의 앱/서명 폴더가 바뀐 경우에만 실제 빌드
 
@@ -46,6 +50,7 @@ jobs:
           repository: tlsgusdlf33/M5
           token: ${{ secrets.M5_TOKEN }}
           path: _m5
+          ref: ${{ inputs.m5_ref }}
           fetch-depth: 1
 
       - name: JDK 17 설치

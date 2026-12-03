@@ -67,6 +67,17 @@ push_private() {
   return 1
 }
 
+# 리소스 파일명 검사: 한글/공백/대문자 등은 안드로이드 빌드를 깨뜨림 → 빌드용 사본에서만 임시 이름으로 바꾸고 경고
+find "$APPDIR/app/src" -path '*/res/*' -type f -print0 2>/dev/null | while IFS= read -r -d '' f; do
+  b="$(basename "$f")"
+  if ! [[ "$b" =~ ^[a-z0-9_]+(\.9)?\.[a-z0-9]+$ ]]; then
+    n="unused_$(printf '%s' "$b" | sha1sum | cut -c1-10).${b##*.}"
+    n="$(printf '%s' "$n" | tr 'A-Z' 'a-z')"
+    echo "::warning::[$APP] 잘못된 리소스 파일명 '$b' → 빌드에서 '$n' 으로 처리(앱에서 쓰려면 영문 소문자/숫자/_ 이름으로 바꾸세요)"
+    mv "$f" "$(dirname "$f")/$n"
+  fi
+done
+
 echo "[$APP] 빌드 시작"
 ( cd "$APPDIR" && gradle --no-daemon --console=plain --stacktrace :app:assembleRelease :app:bundleRelease ) > "$LOG" 2>&1
 STATUS=$?
