@@ -1,0 +1,61 @@
+# 캐릭터 포즈 이미지 자동 생성 (수동 실행만)
+# - 원본 이미지는 비공개 저장소(M5)에서 M5_TOKEN 으로 가져오고, 결과도 M5 로만 되돌려 보냅니다(공개 쪽에 이미지 남기지 않음)
+# - Hugging Face 공개 Space(이미지 편집 모델)를 사용. HF_TOKEN 시크릿이 있으면 무료 사용량이 늘어납니다(선택).
+name: poses
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "probe=Space API 확인 / gen=생성"
+        default: "gen"
+      chars:
+        description: "캐릭터 id (쉼표 구분, 비우면 전체)"
+        default: ""
+      poses:
+        description: "포즈 (atk,combo,heal,ult)"
+        default: "atk,combo,heal,ult"
+      m5_ref:
+        description: "M5 브랜치 (비우면 기본 브랜치)"
+        default: ""
+      overwrite:
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  poses:
+    if: github.repository_owner == 'tlsgusdlf33'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - name: 보안 검사
+        run: bash scripts/guard.sh
+      - name: 비공개 저장소(M5) 가져오기
+        uses: actions/checkout@v4
+        with:
+          repository: tlsgusdlf33/M5
+          token: ${{ secrets.M5_TOKEN }}
+          path: _m5
+          ref: ${{ inputs.m5_ref }}
+          fetch-depth: 1
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: pip install -q gradio_client "rembg[cpu]" pillow
+      - name: 포즈 생성
+        env:
+          MODE: ${{ inputs.mode }}
+          CHARS: ${{ inputs.chars }}
+          POSES: ${{ inputs.poses }}
+          OVERWRITE: ${{ inputs.overwrite }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: python scripts/gen_poses.py
+      - name: 결과를 M5 로 보내기
+        if: inputs.mode == 'gen'
+        run: |
+          cd _m5
+          git config user.name m5-build-bot; git config user.email m5-build-bot@users.noreply.github.com
+          git add -A apps/*/app/src/main/res/drawable-nodpi
+          git commit -qm "art: 포즈 이미지 자동 생성" || exit 0
+          git push -q origin "HEAD:$(git rev-parse --abbrev-ref HEAD)"
