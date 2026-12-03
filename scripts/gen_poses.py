@@ -2,10 +2,12 @@ import os, sys, glob, time, traceback
 from gradio_client import Client
 SPACES = ["Qwen/Qwen-Image-Edit-2509", "Qwen/Qwen-Image-Edit", "black-forest-labs/FLUX.1-Kontext-Dev", "multimodalart/Qwen-Image-Edit-Fast"]
 tok = os.environ.get("HF_TOKEN") or None
+TRUSTED = ("Qwen/", "black-forest-labs/")  # HF_TOKEN 은 공식 제작사 Space 에만 전송
+def T(s): return tok if s.startswith(TRUSTED) else None
 if os.environ.get("MODE") == "probe":
     for s in SPACES:
         try:
-            c = Client(s, token=tok, verbose=False)
+            c = Client(s, token=T(s), verbose=False)
             print("=====", s); c.view_api(print_info=True)
         except Exception as e:
             print("=====", s, "FAIL", repr(e)[:300])
@@ -75,7 +77,7 @@ def main():
     clients = []
     for s in SPACES:
         try:
-            c = Client(s, token=tok, verbose=False); ep = find_endpoint(c)
+            c = Client(s, token=T(s), verbose=False); ep = find_endpoint(c)
             if ep: clients.append((s, c, ep)); print("사용 가능:", s, ep[0])
         except Exception as e:
             print("연결 실패:", s, repr(e)[:200])
