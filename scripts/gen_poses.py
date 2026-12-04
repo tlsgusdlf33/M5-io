@@ -1,4 +1,4 @@
-import os, sys, glob, time, traceback
+import os, re, sys, glob, time, traceback
 from gradio_client import Client
 SPACES = ["Qwen/Qwen-Image-Edit-2509", "black-forest-labs/FLUX.1-Kontext-Dev", "Qwen/Qwen-Image-Edit"]  # 공식 Space만 (무료 GPU 하루 약 3.5분)
 tok = os.environ.get("HF_TOKEN") or None
@@ -66,7 +66,7 @@ def main():
     for d in glob.glob("_m5/apps/*/app/src/main/res/drawable-nodpi"):
         for f in sorted(glob.glob(d + "/char_*.png")):
             cid = os.path.basename(f)[5:-4]
-            if cid.endswith("_face") or any(cid.endswith("_" + p) for p in POSE_PROMPT): continue
+            if cid == "boss" or re.search(r"_s\d+_\d+$", cid) or cid.endswith("_face") or any(cid.endswith("_" + p) for p in POSE_PROMPT): continue
             if want and cid not in want: continue
             for p in poses:
                 dst = f"{d}/char_{cid}_{p}.png"
