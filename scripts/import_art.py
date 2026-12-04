@@ -32,13 +32,17 @@ if not jobs:
 from PIL import Image
 from rembg import remove, new_session
 sess = new_session("isnet-general-use")
+def save(img, dst):  # 용량 절약: WebP(품질 85), 같은 이름 PNG 는 삭제(리소스 중복 방지)
+    base = os.path.join(D, os.path.splitext(dst)[0])
+    img.save(base + ".webp", "WEBP", quality=85, method=6)
+    if os.path.exists(base + ".png"): os.remove(base + ".png")
 for src, dst, pose in jobs:
     im = Image.open(src).convert("RGBA")
     if pose == "bg":  # 4:3 으로 가운데 자르고 1024x768
         r = 4 / 3; w, h = im.size
         cw, ch = (int(h * r), h) if w / h > r else (w, int(w / r))
         im = im.crop(((w - cw) // 2, (h - ch) // 2, (w - cw) // 2 + cw, (h - ch) // 2 + ch)).resize((1024, 768), Image.LANCZOS)
-        im.convert("RGB").save(os.path.join(D, dst), optimize=True); os.remove(src); continue
+        save(im.convert("RGB"), dst); os.remove(src); continue
     if im.getchannel("A").getextrema()[0] == 255:  # 배경이 있으면 제거
         im = remove(im, session=sess)
     im = im.crop(im.getchannel("A").point(lambda v: 255 if v > 8 else 0).getbbox())
@@ -47,7 +51,7 @@ for src, dst, pose in jobs:
     im = im.resize((int(im.width * s), int(im.height * s)), Image.LANCZOS)
     out = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     out.paste(im, ((W - im.width) // 2, (H - im.height) // 2 if pose == "face" else H - 12 - im.height), im)
-    out.save(os.path.join(D, dst), optimize=True)
+    save(out, dst)
     os.remove(src)
     print("::notice::변환:", os.path.basename(src), "→", dst, file=sys.stderr)
 print(len(jobs))
