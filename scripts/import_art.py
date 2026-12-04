@@ -4,7 +4,7 @@
 import sys, os, glob, re
 D = sys.argv[1]
 NAMES = [("카이 프라임", "kai_prime"), ("카이프라임", "kai_prime"), ("카이", "kai"), ("리나", "rina"), ("쉐도", "shade"),
-         ("하나", "hana"), ("유키", "yuki"), ("루나", "luna"), ("리온", "rion")]
+         ("하나", "hana"), ("유키", "yuki"), ("루나", "luna"), ("리온", "rion"), ("마왕", "boss")]
 POSES = [("ult", ["필살", "궁극", "일섬", "메테오", "ult"]), ("combo", ["연속", "연타", "콤보", "베기", "combo"]),
          ("heal", ["치유", "회복", "힐", "방벽", "방어", "시전", "heal"]), ("face", ["얼굴", "초상", "face"]),
          ("atk", ["공격", "전투", "강타", "atk"]), ("", ["기본", "전신", "대기"])]
@@ -17,6 +17,11 @@ for f in files:
     if "배경" in b:  # 전투 배경 이미지: '배경.png' / '보스 배경.png'
         jobs.append((f, "bg_boss.png" if "보스" in b else "bg_battle.png", "bg")); continue
     cid = next((i for n, i in NAMES if n in b), None)
+    st = re.search(r"스토리\s*(\d+)\s*-\s*(\d+)", b)
+    if cid and st:  # '루나 스토리12-1.png' → char_luna_s12_1.png
+        jobs.append((f, f"char_{cid}_s{st.group(1)}_{st.group(2)}.png", "story")); continue
+    if cid and os.path.splitext(b)[0].strip() in [n for n, i in NAMES if i == cid]:
+        jobs.append((f, f"char_{cid}.png", "")); continue
     pose = next((p for p, ks in POSES if any(k in b.lower() for k in ks)), None)
     if cid and pose is not None:
         jobs.append((f, f"char_{cid}{'_' + pose if pose else ''}.png", pose))
