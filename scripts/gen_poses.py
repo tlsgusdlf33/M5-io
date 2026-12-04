@@ -64,13 +64,13 @@ def main():
     over = os.environ.get("OVERWRITE") == "true"
     jobs = []
     for d in glob.glob("_m5/apps/*/app/src/main/res/drawable-nodpi"):
-        for f in sorted(glob.glob(d + "/char_*.png")):
-            cid = os.path.basename(f)[5:-4]
+        for f in sorted(glob.glob(d + "/char_*.png") + glob.glob(d + "/char_*.webp")):
+            cid = os.path.splitext(os.path.basename(f))[0][5:]
             if cid == "boss" or re.search(r"_s\d+_\d+$", cid) or cid.endswith("_face") or any(cid.endswith("_" + p) for p in POSE_PROMPT): continue
             if want and cid not in want: continue
             for p in poses:
-                dst = f"{d}/char_{cid}_{p}.png"
-                if over or not os.path.exists(dst): jobs.append((f, p, dst))
+                dst = f"{d}/char_{cid}_{p}.webp"
+                if over or not (os.path.exists(dst) or os.path.exists(dst[:-5] + ".png")): jobs.append((f, p, dst))
     print("작업 수:", len(jobs))
     if not jobs: return
     sess = new_session("isnet-general-use")
@@ -96,7 +96,7 @@ def main():
                 f = first_file(r)
                 if not f: raise RuntimeError("결과 파일 없음: " + str(r)[:200])
                 im = remove(Image.open(f).convert("RGBA"), session=sess)
-                fit(im).save(dst, optimize=True)
+                fit(im).save(dst, "WEBP", quality=85, method=6)
                 print("완료:", os.path.basename(dst), "←", s); ok = True; break
             except Exception as e:
                 print("실패:", os.path.basename(dst), s, repr(e)[:300])
