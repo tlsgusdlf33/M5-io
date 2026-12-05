@@ -7,7 +7,7 @@ NAMES = [("카이 프라임", "kai_prime"), ("카이프라임", "kai_prime"), ("
          ("하나", "hana"), ("유키", "yuki"), ("루나", "luna"), ("리온", "rion"), ("마왕", "boss"), ("레이", "rei"), ("스칼렛", "scarlet"), ("빅터", "victor"), ("세라", "sera")]
 POSES = [("ult", ["필살", "궁극", "일섬", "메테오", "ult"]), ("combo", ["연속", "연타", "콤보", "베기", "combo"]),
          ("heal", ["치유", "회복", "힐", "방벽", "방어", "시전", "heal"]), ("face", ["얼굴", "초상", "face"]),
-         ("atk", ["공격", "전투", "강타", "atk"]), ("", ["기본", "전신", "대기"])]
+         ("hit", ["피격", "hit"]), ("death", ["사망", "쓰러", "death"]), ("idle", ["대기", "idle"]), ("atk", ["공격", "전투", "강타", "atk"]), ("", ["기본", "전신"])]
 ok = re.compile(r"^[a-z0-9_]+\.[a-z0-9]+$")
 files = [f for f in glob.glob(D + "/*") if os.path.isfile(f) and not ok.match(os.path.basename(f))
          and f.lower().endswith((".png", ".jpg", ".jpeg", ".webp"))]
