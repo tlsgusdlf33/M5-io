@@ -73,7 +73,9 @@ push_private() {
   br="$(git -C "$PRIV" rev-parse --abbrev-ref HEAD)"
   for i in 1 2 3; do
     if git -C "$PRIV" push -q origin "HEAD:$br"; then return 0; fi
-    git -C "$PRIV" fetch -q --depth=1 origin "$br" && git -C "$PRIV" rebase -q "origin/$br" || true
+    # 얕은 클론이면 공통 조상이 없어 rebase 가 깨짐 → 이력을 더 받아 온 뒤 rebase, 실패 시 중단(잘못된 성공 보고 방지)
+    git -C "$PRIV" fetch -q --deepen=200 origin "$br" || git -C "$PRIV" fetch -q origin "$br" || true
+    if ! git -C "$PRIV" rebase -q "origin/$br"; then git -C "$PRIV" rebase --abort 2>/dev/null || true; fi
   done
   echo "::error::비공개 저장소로 push 하지 못했습니다(M5_TOKEN 권한을 확인하세요)"
   return 1
