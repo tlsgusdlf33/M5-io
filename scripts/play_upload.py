@@ -35,7 +35,7 @@ closed = [n for _, n in sorted(closed, reverse=True)] or ["alpha"]
 for tr, st in [(track, "completed")] + [(c, "completed") for c in closed] + [("internal", "completed"), (track, "draft")]:
     try:
         api.tracks().update(packageName=pkg, editId=eid, track=tr, body={"track": tr, "releases": [{
-            "versionCodes": [str(vc)], "status": st, "releaseNotes": notes}]}).execute()
+            "versionCodes": [str(vc)], "status": st, "releaseNotes": notes, "inAppUpdatePriority": 5}]}).execute()
         api.commit(packageName=pkg, editId=eid).execute()
         used = f"{tr}/{st}"; break
     except HttpError as e:
