@@ -21,8 +21,26 @@ api = build("androidpublisher", "v3", credentials=cred, cache_discovery=False).e
 eid = api.insert(packageName=pkg, body={}).execute()["id"]
 vc = api.bundles().upload(packageName=pkg, editId=eid,
                           media_body=MediaFileUpload(aab, mimetype="application/octet-stream", resumable=True)).execute()["versionCode"]
-api.tracks().update(packageName=pkg, editId=eid, track=track, body={"track": track, "releases": [{
-    "versionCodes": [str(vc)], "status": "completed",
-    "releaseNotes": [{"language": "ko-KR", "text": "새로운 기능과 개선 사항이 적용되었습니다."}]}]}).execute()
-api.commit(packageName=pkg, editId=eid).execute()
+from googleapiclient.errors import HttpError
+notes = [{"language": "ko-KR", "text": "새로운 기능과 개선 사항이 적용되었습니다."}]
+# 프로덕션 출시 불가(신규 계정 테스트 요건, 앱 초안 상태 등) 시 순서대로 대체
+used = None
+for tr, st in ((track, "completed"), ("internal", "completed"), (track, "draft"), ("internal", "draft")):
+    try:
+        api.tracks().update(packageName=pkg, editId=eid, track=tr, body={"track": tr, "releases": [{
+            "versionCodes": [str(vc)], "status": st, "releaseNotes": notes}]}).execute()
+        api.commit(packageName=pkg, editId=eid).execute()
+        used = f"{tr}/{st}"; break
+    except HttpError as e:
+        print(f"{tr}/{st} 실패: {e.status_code} {getattr(e, 'reason', '')}")
+        try:
+            api.delete(packageName=pkg, editId=eid).execute()
+        except Exception:
+            pass
+        eid = api.insert(packageName=pkg, body={}).execute()["id"]
+        api.bundles().upload(packageName=pkg, editId=eid,
+                             media_body=MediaFileUpload(aab, mimetype="application/octet-stream", resumable=True)).execute()
+if not used:
+    sys.exit("모든 트랙 업로드 실패")
+track = used
 print(f"Play 업로드 완료: versionCode {vc} → {track}")
