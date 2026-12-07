@@ -170,6 +170,7 @@ scrub_file "$REL/build-info.txt"
 if [ -f "$PLAYKEY" ]; then
   if python3 "$GITHUB_WORKSPACE/scripts/play_upload.py" "$PLAYKEY" "$PKG" "$REL/$BASE.aab" "${PLAY_TRACK:-production}" > "$RUNNER_TEMP/play.log" 2>&1; then
     echo "$VERSION_CODE" > "$REL/.play_vc"
+    rm -f "$REL/play-upload.log"
     echo "Google Play: $(tail -1 "$RUNNER_TEMP/play.log")" >> "$REL/build-info.txt"
     grep -E '실패:' "$RUNNER_TEMP/play.log" >> "$REL/build-info.txt" || true
     echo "[$APP] Google Play 업로드 완료"
