@@ -10,7 +10,7 @@ while IFS= read -r f; do
   base="$(basename "$f")"
   case "$base" in
     *.jks|*.keystore|*.p12|*.pfx|*.pem|*.key|*.apk|*.aab|*.kt|*.kts|*.java|*.gradle|\
-    google-services.json|keystore.properties|signing.properties|ads.properties|app.properties|\
+    google-services.json|play-service-account*.json|keystore.properties|signing.properties|ads.properties|app.properties|\
     gradle.properties|local.properties|AndroidManifest.xml|.env|*.env)
       fail "금지된 파일이 있습니다: $f" ;;
   esac
@@ -23,7 +23,7 @@ done
 
 # 3) 비밀 문자열 검사: 개인키, 토큰, 실제 AdMob ID(구글 테스트 ID 3940256099942544 는 허용)
 if grep -RIlP --exclude-dir=.git --exclude=guard.sh \
-  '(BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|ca-app-pub-(?!3940256099942544)[0-9]{16}[~/][0-9]{10})' . ; then
+  '(BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY|"type": *"service_account"|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|ca-app-pub-(?!3940256099942544)[0-9]{16}[~/][0-9]{10})' . ; then
   fail "개인키/토큰/실제 광고 ID로 보이는 문자열이 있습니다(위 파일 확인)"
 fi
 

@@ -92,6 +92,22 @@ find "$APPDIR/app/src" -path '*/res/*' -type f -print0 2>/dev/null | while IFS= 
   fi
 done
 
+# Play 자동 업로드 사용 시: 이미 올린 versionCode 이하이면 자동으로 +1 (같은 번호는 Play 가 거부)
+PLAYKEY="$SIGNDIR/play-service-account.json"
+if [ -f "$PLAYKEY" ]; then
+  VC_NOW="$(grep -E '^versionCode=' "$APPDIR/app.properties" | cut -d= -f2 | tr -d '\r')"
+  pip install -q google-api-python-client google-auth >/dev/null 2>&1
+  PKG="$(grep -E '^applicationId=' "$APPDIR/app.properties" | cut -d= -f2 | tr -d '\r')"
+  VC_PLAY="$(python3 "$GITHUB_WORKSPACE/scripts/play_upload.py" maxvc "$PLAYKEY" "$PKG" 2>/dev/null | tail -1)"
+  case "$VC_PLAY" in ''|*[!0-9]*) VC_PLAY="$(cat "$REL/.play_vc" 2>/dev/null || echo 0)" ;; esac
+  if [ "$VC_NOW" -le "$VC_PLAY" ]; then
+    sed -i "s/^versionCode=.*/versionCode=$((VC_PLAY + 1))/" "$APPDIR/app.properties"
+    git -C "$PRIV" add "apps/$APP/app.properties"
+    git -C "$PRIV" -c user.name=m5-build-bot -c user.email=m5-build-bot@users.noreply.github.com commit -q -m "build($APP): versionCode 자동 증가 $((VC_PLAY + 1))" || true
+    SRC_ID="$(git -C "$PRIV" rev-parse "HEAD:apps/$APP")-$(git -C "$PRIV" rev-parse "HEAD:signing/$APP" 2>/dev/null || echo nosign)"
+  fi
+fi
+
 echo "[$APP] 빌드 시작"
 ( cd "$APPDIR" && gradle --no-daemon --console=plain --stacktrace :app:assembleRelease :app:bundleRelease ) > "$LOG" 2>&1
 STATUS=$?
@@ -151,6 +167,16 @@ APKSIGNER="$(ls -1 "$ANDROID_HOME"/build-tools/*/apksigner 2>/dev/null | sort -V
 } > "$REL/build-info.txt"
 
 scrub_file "$REL/build-info.txt"
+if [ -f "$PLAYKEY" ]; then
+  if python3 "$GITHUB_WORKSPACE/scripts/play_upload.py" "$PLAYKEY" "$PKG" "$REL/$BASE.aab" "${PLAY_TRACK:-production}" > "$RUNNER_TEMP/play.log" 2>&1; then
+    echo "$VERSION_CODE" > "$REL/.play_vc"
+    echo "Google Play: 업로드·출시 완료(${PLAY_TRACK:-production})" >> "$REL/build-info.txt"
+    echo "[$APP] Google Play 업로드 완료"
+  else
+    { echo "Google Play 업로드 실패:"; tail -n 30 "$RUNNER_TEMP/play.log"; } > "$REL/play-upload.log"
+    echo "::warning::[$APP] Google Play 업로드 실패. 상세는 비공개 저장소 releases/$APP/play-upload.log"
+  fi
+fi
 echo "$SRC_ID" > "$REL/.last_built"
 rm -f "$REL/last-build.log"
 push_private "build($APP): $VERSION_NAME ($VERSION_CODE)" || exit 1
