@@ -25,7 +25,14 @@ from googleapiclient.errors import HttpError
 notes = [{"language": "ko-KR", "text": "새로운 기능과 개선 사항이 적용되었습니다."}]
 # 프로덕션 불가 시: 비공개 테스트(alpha) → 내부 테스트 → 초안 순서로 대체
 used = None
-for tr, st in ((track, "completed"), ("alpha", "completed"), ("internal", "completed"), (track, "draft")):
+# 현재 진행 중인 비공개 테스트 트랙 자동 탐지(이름이 직접 정한 트랙이어도 됨)
+closed = []
+for t in api.tracks().list(packageName=pkg, editId=eid).execute().get("tracks", []):
+    if t["track"] in ("production", "internal"): continue
+    vcs = [int(v) for r in t.get("releases", []) if r.get("status") in ("completed", "inProgress") for v in r.get("versionCodes", [])]
+    if vcs: closed.append((max(vcs), t["track"]))
+closed = [n for _, n in sorted(closed, reverse=True)] or ["alpha"]
+for tr, st in [(track, "completed")] + [(c, "completed") for c in closed] + [("internal", "completed"), (track, "draft")]:
     try:
         api.tracks().update(packageName=pkg, editId=eid, track=tr, body={"track": tr, "releases": [{
             "versionCodes": [str(vc)], "status": st, "releaseNotes": notes}]}).execute()
