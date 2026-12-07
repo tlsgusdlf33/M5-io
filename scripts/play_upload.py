@@ -23,9 +23,9 @@ vc = api.bundles().upload(packageName=pkg, editId=eid,
                           media_body=MediaFileUpload(aab, mimetype="application/octet-stream", resumable=True)).execute()["versionCode"]
 from googleapiclient.errors import HttpError
 notes = [{"language": "ko-KR", "text": "새로운 기능과 개선 사항이 적용되었습니다."}]
-# 프로덕션 출시 불가(신규 계정 테스트 요건, 앱 초안 상태 등) 시 순서대로 대체
+# 프로덕션 불가 시: 비공개 테스트(alpha) → 내부 테스트 → 초안 순서로 대체
 used = None
-for tr, st in ((track, "completed"), ("internal", "completed"), (track, "draft"), ("internal", "draft")):
+for tr, st in ((track, "completed"), ("alpha", "completed"), ("internal", "completed"), (track, "draft")):
     try:
         api.tracks().update(packageName=pkg, editId=eid, track=tr, body={"track": tr, "releases": [{
             "versionCodes": [str(vc)], "status": st, "releaseNotes": notes}]}).execute()
