@@ -113,3 +113,26 @@ jobs:
           TAG: ${{ needs.build.outputs.pc_tag }}
           M5_TOKEN: ${{ secrets.M5_TOKEN }}
         run: bash scripts/build_pc.sh
+
+  # 방금 만든 APK 를 에뮬레이터에 설치해 앱 자체 점검
+  android_test:
+    needs: build
+    if: ${{ !cancelled() && needs.build.outputs.pc_app != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: tlsgusdlf33/M5
+          token: ${{ secrets.M5_TOKEN }}
+          path: _m5
+          ref: ${{ needs.build.outputs.pc_ref }}
+          fetch-depth: 1
+      - name: 에뮬레이터 점검
+        env:
+          APP: ${{ needs.build.outputs.pc_app }}
+          API: "34"
+        run: bash scripts/test_android.sh

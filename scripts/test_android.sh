@@ -21,5 +21,6 @@ adb shell am force-stop "$PKG"; adb shell am start -W -n "$PKG/.MainActivity" >/
 tap "HM Capture.*"; shot 2-capture; tap "화면 캡처"; shot 3-consent; W=8 tap "(Start now|Start recording|Start|Share screen)"
 adb shell am start -n "$PKG/.MainActivity" >/dev/null; sleep 4; shot 4-editor
 { echo "== 저장된 캡처"; adb shell ls -la "/sdcard/Pictures/HM Office/" 2>&1; echo "== 권한"; adb shell dumpsys package "$PKG" | grep -E 'INTERNET|granted=true' | sort -u; } >> "$R/result.txt"; adb logcat -d -b crash >> "$R/crash.txt"
-git config user.name "m5-build-bot"; git config user.email "m5-build-bot@users.noreply.github.com"; git add -A "$R"; git commit -q -m "test($APP): 안드로이드 API $API 점검 결과"; git push -q origin HEAD
+git config user.name "m5-build-bot"; git config user.email "m5-build-bot@users.noreply.github.com"; git add -A "$R"; git commit -q -m "test($APP): 안드로이드 API $API 점검 결과"; BR="$(git rev-parse --abbrev-ref HEAD)"
+for i in 1 2 3; do git push -q origin "HEAD:$BR" && break; git fetch -q --deepen=50 origin "$BR"; git rebase -q "origin/$BR" || { git rebase --abort; break; }; done
 grep -oE '\[selftest\] (OK|FAIL) .{0,30}' "$R/result.txt" || true; grep -q 'RESULT failed=0' "$R/result.txt" && [ ! -s "$R/crash.txt" ]
