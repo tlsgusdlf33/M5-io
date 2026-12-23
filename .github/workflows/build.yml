@@ -35,6 +35,10 @@ jobs:
     if: github.repository_owner == 'tlsgusdlf33' && (github.event_name == 'schedule' || github.actor == github.repository_owner)
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    outputs:
+      pc_app: ${{ steps.run.outputs.pc_app }}
+      pc_tag: ${{ steps.run.outputs.pc_tag }}
+      pc_ref: ${{ steps.run.outputs.pc_ref }}
     steps:
       - name: 공개 저장소 가져오기
         uses: actions/checkout@v4
@@ -73,9 +77,62 @@ jobs:
           "$SDKM" "platforms;android-36" "build-tools;36.0.0" > /dev/null 2>&1 || "$SDKM" "platforms;android-36" "build-tools;36.0.0"
 
       - name: 앱 빌드 후 결과를 비공개 저장소로 되돌려 보내기
+        id: run
         env:
           EVENT_NAME: ${{ github.event_name }}
           APP_INPUT: ${{ inputs.app }}
           FORCE_INPUT: ${{ inputs.force }}
           M5_TOKEN: ${{ secrets.M5_TOKEN }}
         run: bash scripts/run_builds.sh
+
+  # PC(Windows) 프로그램: 방금 만든 Release 에 단일 exe 를 추가. 앱에 pc 폴더가 있을 때만 실행
+  pc:
+    needs: build
+    if: ${{ !cancelled() && needs.build.outputs.pc_app != '' }}
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: 비공개 저장소(M5) 가져오기
+        uses: actions/checkout@v4
+        with:
+          repository: tlsgusdlf33/M5
+          token: ${{ secrets.M5_TOKEN }}
+          path: _m5
+          ref: ${{ needs.build.outputs.pc_ref }}
+          fetch-depth: 1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Windows 단일 exe 빌드 + 점검 + Release 추가
+        shell: bash
+        env:
+          APP: ${{ needs.build.outputs.pc_app }}
+          TAG: ${{ needs.build.outputs.pc_tag }}
+          M5_TOKEN: ${{ secrets.M5_TOKEN }}
+        run: bash scripts/build_pc.sh
+
+  # 방금 만든 APK 를 에뮬레이터에 설치해 앱 자체 점검
+  android_test:
+    needs: build
+    if: ${{ !cancelled() && needs.build.outputs.pc_app != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: tlsgusdlf33/M5
+          token: ${{ secrets.M5_TOKEN }}
+          path: _m5
+          ref: ${{ needs.build.outputs.pc_ref }}
+          fetch-depth: 1
+      - name: 에뮬레이터 점검
+        env:
+          APP: ${{ needs.build.outputs.pc_app }}
+          API: "34"
+        run: bash scripts/test_android.sh

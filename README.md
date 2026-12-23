@@ -25,3 +25,8 @@
 
 Settings → Pages → Branch: `main` / Folder: `/docs` 로 게시하면 아래 주소가 열립니다.
 `https://tlsgusdlf33.github.io/m5-io/privacy-ad-battle.html`
+
+## PC 프로그램과 점검
+- `apps/<앱>/pc/package.json` 이 있는 앱은 안드로이드 빌드 뒤 `pc` 작업(Windows)이 이어서 단일 exe(설치 없이 실행)를 만들고, 그 exe 로 자체 점검을 통과해야 같은 Release 에 올립니다. 결과: `M5/releases/<앱>/pc/`
+- 같은 앱은 `android_test` 작업이 APK 를 에뮬레이터에 설치해 점검합니다. 결과: `M5/releases/<앱>/android-test/`
+- `docs/privacy-hm-office.html` — HM OFFICE TOOLS 개인정보처리방침
