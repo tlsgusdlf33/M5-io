@@ -10,6 +10,8 @@ AVD="$(find ~ -maxdepth 5 -type d -name t.avd 2>/dev/null | head -1)"; [ -n "$AV
 emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot -memory 3072 -gpu swiftshader_indirect > "$RUNNER_TEMP/emu.log" 2>&1 &
 timeout 420 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -5 "$RUNNER_TEMP/emu.log"; exit 1; }
 sleep 10; rm -rf "$R"; mkdir -p "$R"; shot() { adb exec-out screencap -p > "$R/$1.png"; }
+# 새 에뮬레이터의 Play 서비스는 자체 업데이트로 재시작하면서 글꼴을 빌려 쓰는 WebView 앱까지 종료시키므로 점검 중에는 끔
+adb shell pm disable-user --user 0 com.google.android.gms; adb shell am force-stop com.google.android.gms; sleep 5
 adb install "$APK" || exit 1
 adb logcat -c; adb shell am start -W -n "$PKG/.MainActivity" --ez selftest true
 for i in $(seq 90); do adb logcat -d -s HMTEST | grep -q 'RESULT' && break; sleep 2; done
