@@ -85,7 +85,7 @@ jobs:
           M5_TOKEN: ${{ secrets.M5_TOKEN }}
         run: bash scripts/run_builds.sh
 
-  # PC(Windows) 프로그램: 방금 만든 Release 에 설치본/무설치본을 추가. 앱에 pc 폴더가 있을 때만 실행
+  # PC(Windows) 프로그램: 방금 만든 Release 에 단일 exe 를 추가. 앱에 pc 폴더가 있을 때만 실행
   pc:
     needs: build
     if: ${{ !cancelled() && needs.build.outputs.pc_app != '' }}
@@ -106,7 +106,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Windows 빌드 + 설치본 점검 + Release 추가
+      - name: Windows 단일 exe 빌드 + 점검 + Release 추가
         shell: bash
         env:
           APP: ${{ needs.build.outputs.pc_app }}
