@@ -199,6 +199,10 @@ publish_release() {
 }
 if [ -n "${M5_TOKEN:-}" ] && publish_release; then
   echo "[$APP] GitHub Release 갱신 완료($APP-v$VERSION_NAME-$VERSION_CODE)"
+  # PC 프로그램(apps/<앱>/pc)이 있으면 이어지는 Windows 작업이 같은 Release 에 exe 를 추가
+  if [ -f "$APPDIR/pc/package.json" ] && [ -n "${GITHUB_OUTPUT:-}" ]; then
+    { echo "pc_app=$APP"; echo "pc_tag=$APP-v$VERSION_NAME-$VERSION_CODE"; echo "pc_ref=$(git -C "$PRIV" rev-parse --abbrev-ref HEAD)"; } >> "$GITHUB_OUTPUT"
+  fi
 else
   echo "::warning::[$APP] GitHub Release 갱신 실패(M5_TOKEN 의 contents write 권한 확인). 파일은 releases/$APP/ 에 있습니다."
 fi
