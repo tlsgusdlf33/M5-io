@@ -30,5 +30,5 @@ fi
 ( cd "$PC/dist" 2>/dev/null && sha256sum ./*.exe ) > "$REL/sha256.txt" 2>/dev/null
 BR="$(git rev-parse --abbrev-ref HEAD)"
 git config user.name "m5-build-bot"; git config user.email "m5-build-bot@users.noreply.github.com"
-git add -A "$REL" && git commit -q -m "build($APP): PC $VER 점검 결과" && for i in 1 2 3; do git push -q origin "HEAD:$BR" && break; git fetch -q --deepen=50 origin "$BR"; git rebase -q "origin/$BR" || { git rebase --abort; break; }; done
+git add -A "$REL" && git commit -q -m "build($APP): PC $VER 점검 결과" && for i in 1 2 3; do git push -q origin "HEAD:$BR" && break; git fetch -q --deepen=50 origin "$BR"; git rebase -q --autostash "origin/$BR" || { git rebase --abort; break; }; done
 [ "$OK" = 1 ] && echo "[$APP] PC 프로그램을 Release $TAG 에 추가했습니다." || { echo "::error::[$APP] PC 빌드/점검 실패. 상세는 비공개 저장소 $REL/"; exit 1; }

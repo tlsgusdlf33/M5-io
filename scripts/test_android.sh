@@ -15,12 +15,13 @@ adb logcat -c; adb shell am start -W -n "$PKG/.MainActivity" --ez selftest true
 for i in $(seq 90); do adb logcat -d -s HMTEST | grep -q 'RESULT' && break; sleep 2; done
 adb logcat -d -v brief -s HMTEST > "$R/result.txt"; adb logcat -d -b crash > "$R/crash.txt"; shot 1-home
 # 화면 녹화/캡처: 시스템 허용창을 눌러 실제로 저장되는지 확인
-tap() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; local b; b="$(adb shell cat /sdcard/u.xml | grep -oE "<node[^>]*(text|content-desc)=\"$1\"[^>]*>" | tail -1 | grep -oE 'bounds="[^"]+"' | grep -oE '[0-9]+' | tr '\n' ' ')"; [ -n "$b" ] || { echo "못 찾음: $1" >> "$R/result.txt"; return 1; }; set -- $b; adb shell input tap $((($1+$3)/2)) $((($2+$4)/2)); sleep "${W:-2}"; }
+tap() { local b="" t; for t in 1 2 3 4 5 6; do adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; b="$(adb shell cat /sdcard/u.xml | grep -oE "<node[^>]*(text|content-desc)=\"$1\"[^>]*>" | tail -1 | grep -oE 'bounds="[^"]+"' | grep -oE '[0-9]+' | tr '\n' ' ')"; [ -n "$b" ] && break; sleep 3; done; [ -n "$b" ] || { echo "못 찾음: $1" >> "$R/result.txt"; return 1; }; set -- $b; adb shell input tap $((($1+$3)/2)) $((($2+$4)/2)); sleep "${W:-2}"; }
 adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS 2>/dev/null; adb shell pm grant "$PKG" android.permission.RECORD_AUDIO
-adb shell am force-stop "$PKG"; adb shell am start -W -n "$PKG/.MainActivity" >/dev/null; sleep 6; adb shell input swipe 500 1500 500 1100; sleep 1
-tap "HM Capture.*"; shot 2-capture; tap "화면 캡처"; shot 3-consent; W=8 tap "(Start now|Start recording|Start|Share screen)"
-adb shell am start -n "$PKG/.MainActivity" >/dev/null; sleep 4; shot 4-editor
-{ echo "== 저장된 캡처"; adb shell ls -la "/sdcard/Pictures/HM Office/" 2>&1; echo "== 권한"; adb shell dumpsys package "$PKG" | grep -E 'INTERNET|granted=true' | sort -u; } >> "$R/result.txt"; adb logcat -d -b crash >> "$R/crash.txt"
+adb shell am force-stop "$PKG"; sleep 4; adb shell am start -W -n "$PKG/.MainActivity" >/dev/null; sleep 12; for i in 1 2; do adb shell input swipe 500 1700 500 900 400; sleep 1; done; shot 2-tools
+tap "HM Capture.*"; sleep 2; shot 3-capture; tap "화면 캡처"; sleep 1; shot 4-consent; W=12 tap "(Start now|Start recording|Start|Share screen)"
+adb shell am start -n "$PKG/.MainActivity" >/dev/null; sleep 8; shot 5-editor
+CAP="$(adb shell "ls -la '/sdcard/Pictures/HM Office/'" 2>&1)"
+{ echo "== 저장된 캡처"; echo "$CAP"; echo "== 화면 기록"; adb logcat -d -b events | grep -E "wm_|am_" | grep "$PKG" | tail -40; echo "== 권한"; adb shell dumpsys package "$PKG" | grep -E 'INTERNET|granted=true' | sort -u; } >> "$R/result.txt"; adb logcat -d -b crash >> "$R/crash.txt"
 git config user.name "m5-build-bot"; git config user.email "m5-build-bot@users.noreply.github.com"; git add -A "$R"; git commit -q -m "test($APP): 안드로이드 API $API 점검 결과"; BR="$(git rev-parse --abbrev-ref HEAD)"
-for i in 1 2 3; do git push -q origin "HEAD:$BR" && break; git fetch -q --deepen=50 origin "$BR"; git rebase -q "origin/$BR" || { git rebase --abort; break; }; done
-grep -oE '\[selftest\] (OK|FAIL) .{0,30}' "$R/result.txt" || true; grep -q 'RESULT failed=0' "$R/result.txt" && [ ! -s "$R/crash.txt" ]
+for i in 1 2 3; do git push -q origin "HEAD:$BR" && break; git fetch -q --deepen=50 origin "$BR"; git rebase -q --autostash "origin/$BR" || { git rebase --abort; break; }; done
+grep -oE '\[selftest\] (OK|FAIL) .{0,30}' "$R/result.txt" || true; grep -q 'RESULT failed=0' "$R/result.txt" && [ ! -s "$R/crash.txt" ] && echo "$CAP" | grep -qiE '\.(png|jpg)' || { echo "::error::[$APP] 안드로이드 점검 실패(자체 점검/화면 캡처). 상세는 비공개 저장소 $R/"; exit 1; }
